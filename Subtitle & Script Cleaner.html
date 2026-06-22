@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subtitle & Script Cleaner</title>
+  
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+  
+  <!-- Mammoth.js for .docx support -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <style>
+    /* CSS Variables for Light/Dark Mode adaptability */
+    :root {
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f3f4f6;
+      --color-text-primary: #111827;
+      --color-text-secondary: #4b5563;
+      --color-border-primary: #9ca3af;
+      --color-border-secondary: #d1d5db;
+      --color-border-tertiary: #e5e7eb;
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+      --color-red-primary: #e53e3e;
+      --color-red-hover: #c53030;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background-primary: #111827;
+        --color-background-secondary: #1f2937;
+        --color-text-primary: #f9fafb;
+        --color-text-secondary: #9ca3af;
+        --color-border-primary: #d1d5db;
+        --color-border-secondary: #4b5563;
+        --color-border-tertiary: #374151;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      background-color: var(--color-background-primary);
+      color: var(--color-text-primary);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .app { 
+      width: 100%; 
+      max-width: 800px; 
+      font-family: var(--font-sans); 
+    }
+    
+    .header { margin-bottom: 1.5rem; }
+    .header h1 { font-size: 24px; font-weight: 600; color: var(--color-text-primary); }
+    .header p { font-size: 14px; color: var(--color-text-secondary); margin-top: 6px; line-height: 1.5;}
+
+    .drop-zone {
+      border: 2.5px dashed var(--color-border-secondary);
+      border-radius: var(--border-radius-lg);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: var(--color-background-secondary);
+      margin-bottom: 1rem;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--color-border-primary);
+      background: var(--color-background-primary);
+    }
+    .drop-zone i { font-size: 36px; color: var(--color-text-secondary); display: block; margin-bottom: 10px; }
+    .drop-zone .dz-label { font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+    .drop-zone .dz-sub { font-size: 13px; color: var(--color-text-secondary); margin-top: 6px; }
+    .drop-zone .dz-btn {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 10px 24px;
+      background: var(--color-text-primary);
+      color: var(--color-background-primary);
+      border-radius: var(--border-radius-md);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s;
+    }
+    .drop-zone .dz-btn:hover { opacity: 0.85; }
+    .drop-zone input[type=file] { display: none; }
+
+    .file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+    .file-chip {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 12px;
+      background: var(--color-background-secondary);
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+      font-size: 13px; color: var(--color-text-primary);
+      font-weight: 500;
+    }
+    .file-chip i.ti-x { font-size: 14px; cursor: pointer; color: var(--color-text-secondary); }
+    .file-chip i.ti-x:hover { color: var(--color-red-primary); }
+
+    .section-label { 
+      font-size: 12px; 
+      font-weight: 600; 
+      color: var(--color-text-secondary); 
+      letter-spacing: .05em; 
+      text-transform: uppercase; 
+      margin-bottom: 12px; 
+    }
+
+    .toggles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--color-background-primary);
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      user-select: none;
+      gap: 10px;
+      transition: border-color 0.2s;
+    }
+    .toggle-row:hover { border-color: var(--color-border-primary); }
+    .toggle-row .tname { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+    .toggle-row .tsub { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+    
+    /* Toggle switch styling */
+    .pill {
+      width: 40px; height: 22px; border-radius: 11px;
+      background: var(--color-border-secondary);
+      position: relative; flex-shrink: 0; transition: background 0.2s;
+    }
+    .pill::after {
+      content: ''; position: absolute; top: 3px; left: 3px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #fff; transition: transform 0.2s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+    .toggle-row.on .pill { background: var(--color-text-primary); }
+    .toggle-row.on .pill::after { transform: translateX(18px); }
+
+    .paste-area {
+      width: 100%; height: 140px;
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--color-text-primary);
+      background: var(--color-background-secondary);
+      resize: vertical;
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
+    .paste-area:focus { outline: none; border-color: var(--color-border-primary); }
+
+    .actions { display: flex; align-items: center; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    
+    .btn-clean {
+      padding: 10px 22px; 
+      background: var(--color-text-primary); 
+      color: var(--color-background-primary);
+      border: none; 
+      border-radius: var(--border-radius-md); 
+      font-size: 14px; 
+      font-weight: 600; 
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-clean:hover { opacity: 0.85; }
+    
+    .btn-outline {
+      padding: 10px 18px; 
+      background: transparent; 
+      color: var(--color-text-primary);
+      border: 1px solid var(--color-border-secondary); 
+      border-radius: var(--border-radius-md);
+      font-size: 14px; 
+      font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-outline:hover { background: var(--color-background-secondary); border-color: var(--color-border-primary); }
+    
+    .stats-badge {
+      font-size: 13px; font-weight: 500; color: var(--color-text-secondary); margin-left: auto;
+    }
+
+    .preview-box {
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+      background: var(--color-background-primary);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+    .preview-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--color-border-tertiary);
+      background: var(--color-background-secondary);
+    }
+    .preview-header span { font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+    .preview-content {
+      padding: 16px;
+      font-family: var(--font-mono); font-size: 13px;
+      color: var(--color-text-primary);
+      white-space: pre-wrap; word-break: break-word;
+      max-height: 250px; overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+    .dl-card {
+      display: flex; align-items: center; gap: 12px;
+      padding: 16px;
+      background: var(--color-background-secondary);
+      border: 1px solid var(--color-border-tertiary);
+      border-radius: var(--border-radius-md);
+    }
+    .dl-card .fname { font-size: 14px; font-weight: 600; color: var(--color-text-primary); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dl-card .ftype { font-size: 12px; color: var(--color-text-secondary); margin-top: 4px; }
+    
+    /* BIG RED DOWNLOAD BUTTON STYLING (Requirement 4) */
+    .btn-download-red {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: uppercase;
+      background-color: var(--color-red-primary);
+      color: white;
+      border: none;
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 6px -1px rgba(229, 62, 62, 0.3), 0 2px 4px -1px rgba(229, 62, 62, 0.2);
+      transition: all 0.2s ease;
+    }
+    .btn-download-red:hover {
+      background-color: var(--color-red-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 8px -1px rgba(229, 62, 62, 0.4), 0 4px 6px -1px rgba(229, 62, 62, 0.2);
+    }
+
+    .divider { height: 1px; background: var(--color-border-tertiary); margin: 1.5rem 0; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>Subtitle & Script Cleaner</h1>
+    <p>Drop multi-format files (SRT, TTML, DOCX, TXT) or paste a script. <br/>Use the filters to instantly eliminate redundant signals. All outputs are forced to <strong>.txt</strong> format.</p>
+  </div>
+
+  <div class="drop-zone" id="dropZone">
+    <i class="ti ti-cloud-upload"></i>
+    <div class="dz-label">Drop your subtitle/script files here</div>
+    <div class="dz-sub">Supports: .srt, .ttml, .vtt, .txt, .docx, .doc</div>
+    <button class="dz-btn" onclick="document.getElementById('fileInput').click()">
+      <i class="ti ti-file-plus" style="font-size:16px;vertical-align:-2px;margin-right:6px"></i>Select Files
+    </button>
+    <input type="file" id="fileInput" multiple accept=".srt,.txt,.ttml,.vtt,.xml,.docx,.doc">
+  </div>
+
+  <div class="file-chips" id="fileChips"></div>
+
+  <div class="divider"></div>
+  <div class="section-label">Real-time Filters (Click to apply immediately)</div>
+
+  <div class="toggles-grid" id="toggles">
+    <div class="toggle-row on" data-key="indexes">
+      <div><div class="tname">Index numbers</div><div class="tsub">Lines like 1, 2, 3…</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="timestamps">
+      <div><div class="tname">Timestamps</div><div class="tsub">00:00:02,270 --> 00:00:06,690</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="square">
+      <div><div class="tname">Square brackets [ ]</div><div class="tsub">Removes [Music] [Applause]…</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="round">
+      <div><div class="tname">Round brackets ( )</div><div class="tsub">Removes (laughs) (sighs)…</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="speakers">
+      <div><div class="tname">Speaker labels</div><div class="tsub">JOHN: / Speaker 1:</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="sdh">
+      <div><div class="tname">SDH annotations</div><div class="tsub">♪ ♫ # ♩ music notes</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="htmltags">
+      <div><div class="tname">HTML / XML tags</div><div class="tsub">&lt;i&gt; &lt;p&gt; TTML tags</div></div>
+      <div class="pill"></div>
+    </div>
+    <div class="toggle-row on" data-key="emptylines">
+      <div><div class="tname">Collapse blank lines</div><div class="tsub">Multiple → single blank line</div></div>
+      <div class="pill"></div>
+    </div>
+  </div>
+
+  <div class="section-label">Or paste a script manually</div>
+  <textarea class="paste-area" id="pasteArea" placeholder="Paste your messy SRT, TTML, or text here. Changes are cleaned instantly..."></textarea>
+
+  <div class="actions">
+    <button class="btn-clean" id="cleanBtn" onclick="runClean()">
+      <i class="ti ti-sparkles" style="font-size:16px;"></i> Force Clean
+    </button>
+    <button class="btn-outline" onclick="resetAll()">
+      <i class="ti ti-trash" style="font-size:16px;"></i> Clear all
+    </button>
+    <span class="stats-badge" id="statsBadge">Waiting for input...</span>
+  </div>
+
+  <div id="outputSection" style="display:none">
+    <div class="divider"></div>
+    <div class="section-label">Preview Window</div>
+    <div class="preview-box">
+      <div class="preview-header">
+        <span id="previewLabel">Cleaned output</span>
+        <button class="btn-outline" style="padding:6px 12px; font-size:12px; border-radius:6px;" onclick="copyPreview()">
+          <i class="ti ti-copy" style="font-size:14px;"></i> Copy
+        </button>
+      </div>
+      <div class="preview-content" id="previewContent"></div>
+    </div>
+
+    <div class="section-label">Download Outputs (Saved as .txt)</div>
+    <div class="dl-grid" id="dlGrid"></div>
+  </div>
+</div>
+
+<script>
+const fileStore = [];
+let cleanedStore = [];
+
+// 1. Toggles now immediately trigger re-cleaning when clicked
+const toggleEls = document.querySelectorAll('.toggle-row');
+toggleEls.forEach(el => {
+  el.addEventListener('click', () => {
+    el.classList.toggle('on');
+    // Instantly apply changes to the preview/output when filter is pressed
+    if(fileStore.length > 0 || document.getElementById('pasteArea').value.trim() !== '') {
+        runClean(); 
+    }
+  });
+});
+
+// Re-clean on text typing
+document.getElementById('pasteArea').addEventListener('input', () => {
+    runClean();
+});
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  addFiles([...e.dataTransfer.files]);
+});
+fileInput.addEventListener('change', () => addFiles([...fileInput.files]));
+
+function addFiles(files) {
+  files.forEach(f => {
+    if (!fileStore.find(x => x.name === f.name)) fileStore.push(f);
+  });
+  renderChips();
+  runClean(); // Auto clean on file drop
+}
+
+function removeFile(name) {
+  const i = fileStore.findIndex(x => x.name === name);
+  if (i > -1) fileStore.splice(i, 1);
+  renderChips();
+  runClean(); // Re-evaluate outputs after removal
+}
+
+function renderChips() {
+  const c = document.getElementById('fileChips');
+  c.innerHTML = fileStore.map(f =>
+    `<div class="file-chip"><i class="ti ti-file-text"></i>${f.name}<i class="ti ti-x" onclick="removeFile('${f.name}')" title="Remove"></i></div>`
+  ).join('');
+}
+
+function getToggles() {
+  const active = {};
+  toggleEls.forEach(el => { active[el.dataset.key] = el.classList.contains('on'); });
+  return active;
+}
+
+// Core text cleaning logic
+function cleanText(raw, t) {
+  let text = raw;
+  if (t.htmltags) text = text.replace(/<[^>]+>/g, '');
+  if (t.timestamps) text = text.replace(/\d{1,2}:\d{2}:\d{2}[,\.]\d{3}\s*--?>\s*\d{1,2}:\d{2}:\d{2}[,\.]\d{3}/g, '');
+  if (t.indexes) text = text.replace(/^\s*\d+\s*$/gm, '');
+  if (t.square) text = text.replace(/\[[^\]]*\]/g, '');
+  if (t.round) text = text.replace(/\([^)]*\)/g, '');
+  if (t.speakers) text = text.replace(/^[A-Z][A-Z\s'\.]{1,30}:\s*/gm, '');
+  if (t.sdh) text = text.replace(/[♪♫♩#]+[^♪♫♩\n]*/g, '').replace(/[♪♫♩#]/g, '');
+  if (t.emptylines) text = text.replace(/\n{3,}/g, '\n\n');
+  text = text.replace(/[ \t]+\n/g, '\n').replace(/^\s+|\s+$/g, '');
+  return text;
+}
+
+// Enhanced file reader with DOCX support
+function readFile(f) {
+  return new Promise((res, rej) => {
+    if (f.name.toLowerCase().endsWith('.docx')) {
+      const r = new FileReader();
+      r.onload = async e => {
+        try {
+          if (typeof mammoth !== 'undefined') {
+            const result = await mammoth.extractRawText({arrayBuffer: e.target.result});
+            res(result.value);
+          } else {
+            res("Error: mammoth.js not loaded. Cannot read DOCX.");
+          }
+        } catch(err) {
+          rej(err);
+        }
+      };
+      r.onerror = rej;
+      r.readAsArrayBuffer(f);
+    } else {
+      const r = new FileReader();
+      r.onload = e => res(e.target.result);
+      r.onerror = rej;
+      r.readAsText(f);
+    }
+  });
+}
+
+async function runClean() {
+  const t = getToggles();
+  const paste = document.getElementById('pasteArea').value; // don't trim yet, so user can type spaces
+  cleanedStore = [];
+
+  if (fileStore.length === 0 && !paste.trim()) {
+    document.getElementById('statsBadge').textContent = 'Waiting for input...';
+    document.getElementById('outputSection').style.display = 'none';
+    return;
+  }
+
+  if (fileStore.length > 0) {
+    for (const f of fileStore) {
+      const raw = await readFile(f);
+      const cleaned = cleanText(raw, t);
+      cleanedStore.push({ name: f.name, content: cleaned });
+    }
+  }
+
+  if (paste.trim()) {
+    cleanedStore.push({ name: 'Pasted_Script.txt', content: cleanText(paste, t) });
+  }
+
+  // Calculate size reductions
+  let totalIn = fileStore.reduce((a, f) => a + f.size, 0) + paste.length;
+  let totalOut = cleanedStore.reduce((a, x) => a + x.content.length, 0);
+  const pct = totalIn ? Math.round((1 - totalOut / totalIn) * 100) : 0;
+
+  document.getElementById('statsBadge').textContent = `${cleanedStore.length} file${cleanedStore.length !== 1 ? 's' : ''} cleaned · Reduced by ${Math.max(0, pct)}%`;
+
+  // Update preview
+  const preview = cleanedStore[0].content;
+  document.getElementById('previewContent').textContent = preview || '(Nothing left after cleaning)';
+  document.getElementById('previewLabel').textContent = cleanedStore.length > 1
+    ? `Previewing: ${cleanedStore[0].name}` : 'Cleaned output';
+
+  renderDownloads();
+  document.getElementById('outputSection').style.display = 'block';
+}
+
+function renderDownloads() {
+  const grid = document.getElementById('dlGrid');
+  
+  // Notice the usage of btn-download-red class to meet Requirement #4
+  grid.innerHTML = cleanedStore.map((x, i) => {
+    const originalBase = x.name.replace(/\.[^.]+$/, '');
+    const outName = originalBase + '-clean.txt'; // Forced .txt
+    return `
+      <div class="dl-card">
+        <i class="ti ti-file-text" style="font-size:24px; color:var(--color-text-secondary)"></i>
+        <div style="flex:1; overflow:hidden;">
+          <div class="fname" title="${outName}">${outName}</div>
+          <div class="ftype">${x.content.split('\n').filter(l => l.trim()).length} lines</div>
+        </div>
+        <button class="btn-download-red" onclick="downloadFile(${i})">
+          <i class="ti ti-download" style="font-size:18px;"></i> Save
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  if (cleanedStore.length > 1) {
+    grid.innerHTML += `
+      <div class="dl-card" style="border: 2px solid var(--color-border-secondary); background: var(--color-background-primary);">
+        <i class="ti ti-packages" style="font-size:24px; color:var(--color-text-secondary)"></i>
+        <div style="flex:1;">
+          <div class="fname">Download All Files</div>
+          <div class="ftype">${cleanedStore.length} files as .txt</div>
+        </div>
+        <button class="btn-download-red" onclick="downloadAll()">
+          <i class="ti ti-download" style="font-size:18px;"></i> Save All
+        </button>
+      </div>`;
+  }
+}
+
+function downloadFile(i) {
+  const x = cleanedStore[i];
+  // Requirement 6: Output should be txt
+  const name = x.name.replace(/\.[^.]+$/, '') + '-clean.txt'; 
+  const blob = new Blob([x.content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+
+function downloadAll() {
+  cleanedStore.forEach((_, i) => setTimeout(() => downloadFile(i), i * 150));
+}
+
+function copyPreview() {
+  if (cleanedStore.length === 0) return;
+  
+  // Improved clipboard copy logic
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cleanedStore[0].content);
+  } else {
+    // Fallback for iFrames
+    const textArea = document.createElement("textarea");
+    textArea.value = cleanedStore[0].content;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand("Copy");
+    textArea.remove();
+  }
+}
+
+function resetAll() {
+  fileStore.length = 0;
+  cleanedStore = [];
+  renderChips();
+  document.getElementById('pasteArea').value = '';
+  document.getElementById('statsBadge').textContent = 'Waiting for input...';
+  document.getElementById('outputSection').style.display = 'none';
+}
+</script>
+</body>
+</html>
